@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>UniHostel — Room Allocation System</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700;800&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --r:#B91C1C;--rd:#7F1D1D;--rm:#DC2626;--rl:#FEE2E2;--rll:#FFF5F5;
+  --w:#FFFFFF;--g:#F9F4F4;--g2:#F3EAEA;
+  --t:#1C0A0A;--t2:#6B2222;--t3:#A87070;--t4:#C4A0A0;
+  --bdr:#E8CECE;--bdr2:#D9B0B0;
+  --shd:rgba(185,28,28,0.13);
+  --rad:14px;--rad2:10px;--rad3:8px;
+}
+body{font-family:'Outfit',sans-serif;background:var(--g);color:var(--t);min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--g);}
+::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:3px;}
+
+/* LOADING SCREEN */
+#loader{position:fixed;inset:0;background:var(--r);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;z-index:9999;transition:opacity .4s;}
+#loader.hide{opacity:0;pointer-events:none;}
+.loader-logo{font-family:'Cormorant Garamond',serif;font-size:2.4rem;font-weight:800;color:#fff;margin-bottom:1rem;}
+.loader-logo span{color:#FECACA;}
+.loader-spin{width:36px;height:36px;border:3px solid rgba(255,255,255,0.3);
+  border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;}
+.loader-msg{color:rgba(255,255,255,0.7);font-size:0.82rem;margin-top:0.8rem;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* PAGE SYSTEM */
+.pg{display:none;min-height:100vh;}
+.pg.on{display:block;}
+
+/* ── LANDING ── */
+#pg-land{background:var(--w);display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;position:relative;overflow:hidden;}
+#pg-land.on{display:flex;}
+.land-bg-left{position:absolute;left:0;top:0;bottom:0;width:42%;background:var(--r);clip-path:polygon(0 0,100% 0,82% 100%,0 100%);}
+.land-bg-dots{position:absolute;right:3%;top:10%;width:200px;height:200px;background-image:radial-gradient(circle,var(--bdr) 1.5px,transparent 1.5px);background-size:18px 18px;opacity:0.6;}
+.land-circle{position:absolute;right:-60px;bottom:-60px;width:320px;height:320px;border:2px solid var(--rl);border-radius:50%;opacity:0.5;}
+.land-circle2{position:absolute;right:-20px;bottom:-20px;width:200px;height:200px;border:2px solid var(--bdr);border-radius:50%;opacity:0.4;}
+.land-content{position:relative;z-index:2;display:flex;gap:5rem;align-items:center;padding:2rem;}
+.land-left{color:#fff;}
+.land-left .badge{display:inline-block;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.3);color:#fff;font-size:0.72rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:6px 16px;border-radius:20px;margin-bottom:1.4rem;}
+.land-left h1{font-family:'Cormorant Garamond',serif;font-size:3.4rem;line-height:1.05;font-weight:800;color:#fff;margin-bottom:1rem;}
+.land-left h1 em{font-style:normal;color:#FECACA;}
+.land-left p{font-size:0.92rem;opacity:0.82;line-height:1.7;max-width:280px;font-weight:300;}
+.land-stats{display:flex;gap:1.5rem;margin-top:2rem;}
+.land-stat .n{font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:700;color:#fff;}
+.land-stat .l{font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;opacity:0.7;color:#fff;}
+.land-right{background:#fff;border-radius:22px;padding:2.4rem 2.2rem;width:390px;box-shadow:0 24px 70px rgba(0,0,0,0.14),0 0 0 1px var(--bdr);}
+.land-right h2{font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:700;color:var(--rd);margin-bottom:0.3rem;}
+.land-right .sub{font-size:0.82rem;color:var(--t3);margin-bottom:1.6rem;}
+.portal-pick{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1.6rem;}
+.portal-btn{border:2px solid var(--bdr);background:#fff;border-radius:var(--rad2);padding:1.1rem 0.8rem;cursor:pointer;text-align:center;transition:all .22s;font-family:'Outfit',sans-serif;}
+.portal-btn:hover{border-color:var(--r);background:var(--rll);}
+.portal-btn.sel{border-color:var(--r);background:var(--rl);}
+.portal-btn .icon{font-size:1.6rem;margin-bottom:0.4rem;}
+.portal-btn .ptitle{font-size:0.82rem;font-weight:600;color:var(--t);display:block;}
+.portal-btn .psub{font-size:0.7rem;color:var(--t3);}
+.land-tab-row{display:flex;background:var(--g2);border-radius:var(--rad2);padding:4px;margin-bottom:1.4rem;}
+.land-tab{flex:1;padding:9px;text-align:center;border-radius:var(--rad3);cursor:pointer;font-size:0.82rem;font-weight:500;color:var(--t3);transition:all .2s;}
+.land-tab.on{background:var(--r);color:#fff;box-shadow:0 3px 12px var(--shd);}
+.fi{margin-bottom:1rem;}
+.fi label{display:block;font-size:0.73rem;font-weight:600;color:var(--t2);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.6px;}
+.fi input,.fi select{width:100%;border:1.5px solid var(--bdr);border-radius:var(--rad3);padding:10px 13px;font-size:0.88rem;font-family:'Outfit',sans-serif;color:var(--t);background:#fff;transition:border .2s,box-shadow .2s;outline:none;}
+.fi input:focus,.fi select:focus{border-color:var(--r);box-shadow:0 0 0 3px rgba(185,28,28,0.1);}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;}
+.btn-main{width:100%;background:var(--r);color:#fff;border:none;padding:12px;border-radius:var(--rad2);font-size:0.95rem;font-weight:600;font-family:'Outfit',sans-serif;cursor:pointer;transition:background .2s,transform .12s;margin-top:0.3rem;letter-spacing:0.3px;position:relative;}
+.btn-main:hover:not(:disabled){background:var(--rd);}
+.btn-main:active:not(:disabled){transform:scale(0.985);}
+.btn-main:disabled{opacity:0.65;cursor:not-allowed;}
+.ftnote{text-align:center;font-size:0.78rem;color:var(--t3);margin-top:1rem;}
+.ftnote a{color:var(--r);cursor:pointer;font-weight:600;}
+.errmsg{background:#FEF2F2;border-left:3px solid var(--r);color:var(--rd);padding:9px 13px;border-radius:var(--rad3);font-size:0.82rem;margin-bottom:0.9rem;display:none;}
+.okmsg{background:#F0FDF4;border-left:3px solid #16A34A;color:#166534;padding:9px 13px;border-radius:var(--rad3);font-size:0.82rem;margin-bottom:0.9rem;display:none;}
+
+/* ── NAV ── */
+#topnav{display:none;background:var(--r);height:58px;align-items:center;justify-content:space-between;padding:0 2rem;box-shadow:0 3px 16px rgba(0,0,0,0.18);position:sticky;top:0;z-index:50;}
+#topnav.on{display:flex;}
+.nav-brand{font-family:'Cormorant Garamond',serif;font-size:1.25rem;font-weight:700;color:#fff;letter-spacing:0.5px;}
+.nav-brand span{color:#FECACA;}
+.nav-right{display:flex;align-items:center;gap:1rem;}
+.nav-pill{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.28);color:#fff;padding:5px 14px;border-radius:20px;font-size:0.78rem;font-weight:500;}
+.nav-pill .role{font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;opacity:0.75;margin-right:4px;}
+.btn-nav-out{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.25);color:#fff;padding:6px 16px;border-radius:20px;cursor:pointer;font-size:0.78rem;font-family:'Outfit',sans-serif;transition:background .2s;}
+.btn-nav-out:hover{background:rgba(255,255,255,0.22);}
+
+/* ── DASHBOARD ── */
+.dash{max-width:1180px;margin:0 auto;padding:2rem;}
+.dash-hd{margin-bottom:1.8rem;}
+.dash-hd h2{font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:700;color:var(--rd);}
+.dash-hd p{font-size:0.85rem;color:var(--t3);margin-top:3px;}
+
+/* ── STATS ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:2rem;}
+.sc{background:#fff;border-radius:var(--rad);padding:1.2rem 1.4rem;border:1.5px solid var(--bdr);position:relative;overflow:hidden;transition:box-shadow .2s;}
+.sc:hover{box-shadow:0 6px 24px var(--shd);}
+.sc::after{content:'';position:absolute;top:0;left:0;width:100%;height:3px;background:var(--r);}
+.sc .sn{font-family:'Cormorant Garamond',serif;font-size:2.2rem;font-weight:700;color:var(--r);line-height:1;}
+.sc .sl{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.7px;color:var(--t3);font-weight:600;margin-top:4px;}
+.sc.green::after{background:#16A34A;}.sc.green .sn{color:#15803D;}
+.sc.amber::after{background:#D97706;}.sc.amber .sn{color:#B45309;}
+
+/* ── TABS ── */
+.tab-strip{display:flex;gap:0.4rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+.ts{padding:8px 18px;border-radius:var(--rad3);border:1.5px solid var(--bdr);background:#fff;color:var(--t3);font-size:0.82rem;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s;}
+.ts.on{background:var(--r);color:#fff;border-color:var(--r);box-shadow:0 3px 12px var(--shd);}
+.tc{display:none;}.tc.on{display:block;}
+
+/* ── SECTION BAR ── */
+.sb{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;gap:1rem;flex-wrap:wrap;}
+.sb h3{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:700;color:var(--t);}
+.bts{display:flex;gap:0.5rem;flex-wrap:wrap;}
+.bsm{background:var(--r);color:#fff;border:none;padding:8px 16px;border-radius:var(--rad3);font-size:0.8rem;font-weight:600;font-family:'Outfit',sans-serif;cursor:pointer;transition:background .2s;}
+.bsm:hover{background:var(--rd);}
+.bsm.ol{background:transparent;color:var(--r);border:1.5px solid var(--r);}.bsm.ol:hover{background:var(--rl);}
+.bsm.gr{background:transparent;color:#15803D;border:1.5px solid #86EFAC;}.bsm.gr:hover{background:#F0FDF4;}
+.bsm.am{background:transparent;color:#B45309;border:1.5px solid #FCD34D;}.bsm.am:hover{background:#FFFBEB;}
+
+/* ── ROOMS GRID ── */
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;margin-bottom:2rem;}
+.rc{background:#fff;border-radius:var(--rad);padding:1.2rem 1.1rem;border:1.5px solid var(--bdr);cursor:pointer;transition:all .22s;position:relative;overflow:hidden;}
+.rc:hover{box-shadow:0 8px 28px var(--shd);border-color:var(--r);transform:translateY(-2px);}
+.rc .stripe{position:absolute;left:0;top:0;bottom:0;width:4px;}
+.rc.occ .stripe{background:var(--r);}.rc.vac .stripe{background:#16A34A;}.rc.maint .stripe{background:#D97706;}
+.rc .rno{font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:700;color:var(--rd);padding-left:0.5rem;}
+.rc .rtype{font-size:0.72rem;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;padding-left:0.5rem;margin:1px 0 8px;}
+.rbadge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:0.71rem;font-weight:600;margin-left:0.5rem;}
+.b-occ{background:var(--rl);color:var(--rd);}.b-vac{background:#DCFCE7;color:#166534;}.b-maint{background:#FEF3C7;color:#92400E;}
+.rinfo{font-size:0.8rem;color:var(--t3);margin-top:9px;padding-left:0.5rem;line-height:1.7;}
+.rinfo b{color:var(--t2);}
+
+/* ── TABLE ── */
+.tw{background:#fff;border-radius:var(--rad);border:1.5px solid var(--bdr);overflow:hidden;margin-bottom:1.5rem;overflow-x:auto;}
+.tw table{width:100%;border-collapse:collapse;min-width:600px;}
+.tw th{background:var(--g2);color:var(--t2);font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;padding:11px 15px;text-align:left;}
+.tw td{padding:10px 15px;font-size:0.85rem;border-bottom:1px solid #FAF0F0;color:var(--t);}
+.tw tr:last-child td{border-bottom:none;}
+.tw tr:hover td{background:#FFF8F8;}
+.tw td small{color:var(--t3);font-size:0.74rem;}
+
+/* ── SEARCH ── */
+.sr{display:flex;gap:0.6rem;margin-bottom:1rem;flex-wrap:wrap;}
+.si{flex:1;min-width:180px;border:1.5px solid var(--bdr);border-radius:var(--rad3);padding:9px 13px;font-size:0.85rem;font-family:'Outfit',sans-serif;outline:none;background:#fff;transition:border .2s;}
+.si:focus{border-color:var(--r);}
+.si.short{flex:0 0 160px;}
+
+/* ── MODAL ── */
+.mb{display:none;position:fixed;inset:0;background:rgba(80,10,10,0.48);z-index:100;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(3px);}
+.mb.on{display:flex;}
+.md{background:#fff;border-radius:20px;padding:2rem 2.2rem;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 28px 90px rgba(0,0,0,0.22);animation:mdin .25s ease;}
+@keyframes mdin{from{opacity:0;transform:translateY(20px) scale(0.97)}to{opacity:1;transform:none}}
+.md-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+.md-hd h3{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;color:var(--rd);}
+.md-close{background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--t3);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:background .2s;}
+.md-close:hover{background:var(--rl);color:var(--r);}
+
+/* ── STUDENT UI ── */
+.my-room-card{background:linear-gradient(135deg,var(--r) 0%,var(--rd) 100%);border-radius:var(--rad);padding:1.8rem 2rem;color:#fff;margin-bottom:1.5rem;position:relative;overflow:hidden;}
+.my-room-card::before{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;border:2px solid rgba(255,255,255,0.15);border-radius:50%;}
+.my-room-card::after{content:'';position:absolute;right:20px;top:20px;width:80px;height:80px;border:2px solid rgba(255,255,255,0.1);border-radius:50%;}
+.mrc-top{font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;opacity:0.75;margin-bottom:0.5rem;}
+.mrc-num{font-family:'Cormorant Garamond',serif;font-size:3rem;font-weight:800;line-height:1;}
+.mrc-type{font-size:0.85rem;opacity:0.8;margin-top:4px;}
+.mrc-info{display:flex;gap:2rem;margin-top:1.2rem;flex-wrap:wrap;}
+.mrc-item .k{font-size:0.68rem;opacity:0.7;text-transform:uppercase;letter-spacing:0.8px;}
+.mrc-item .v{font-size:0.9rem;font-weight:600;margin-top:2px;}
+.no-room-card{background:#fff;border-radius:var(--rad);padding:2.5rem;text-align:center;border:2px dashed var(--bdr2);margin-bottom:1.5rem;}
+.no-room-card .icon{font-size:3rem;margin-bottom:1rem;}
+.no-room-card h3{font-family:'Cormorant Garamond',serif;font-size:1.4rem;color:var(--rd);margin-bottom:0.5rem;}
+.no-room-card p{font-size:0.85rem;color:var(--t3);}
+.avail-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.9rem;}
+.ar{background:#fff;border-radius:var(--rad);padding:1.1rem;border:1.5px solid var(--bdr);transition:all .2s;}
+.ar:hover{border-color:var(--r);box-shadow:0 4px 16px var(--shd);}
+.ar .anum{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;color:var(--rd);}
+.ar .atype{font-size:0.72rem;color:var(--t3);font-weight:600;text-transform:uppercase;margin-bottom:6px;}
+.ar .afee{font-size:0.88rem;font-weight:600;color:var(--t);}
+.ar .aspot{font-size:0.75rem;color:#16A34A;font-weight:500;margin-top:3px;}
+.ar .abtn{width:100%;background:var(--r);color:#fff;border:none;padding:7px;border-radius:6px;font-size:0.78rem;font-weight:600;font-family:'Outfit',sans-serif;cursor:pointer;margin-top:10px;transition:background .2s;}
+.ar .abtn:hover:not(:disabled){background:var(--rd);}
+.ar .abtn:disabled{background:var(--t4);cursor:not-allowed;}
+.prof-card{background:#fff;border-radius:var(--rad);padding:1.8rem;border:1.5px solid var(--bdr);display:flex;gap:1.5rem;align-items:flex-start;margin-bottom:1.5rem;flex-wrap:wrap;}
+.prof-av{width:72px;height:72px;border-radius:50%;background:var(--r);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:1.8rem;font-weight:700;color:#fff;flex-shrink:0;}
+.prof-info h3{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:700;color:var(--rd);}
+.prof-info .role-badge{display:inline-block;background:var(--rl);color:var(--rd);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:3px 10px;border-radius:20px;margin-top:4px;}
+.prof-meta{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.8rem;}
+.pm .pk{color:var(--t3);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;}
+.pm .pv{color:var(--t);font-weight:500;margin-top:1px;font-size:0.82rem;}
+.req-item{background:#fff;border-radius:var(--rad2);padding:1rem 1.2rem;border:1.5px solid var(--bdr);margin-bottom:0.6rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;}
+.req-item .ri-main{font-size:0.88rem;font-weight:600;color:var(--t);}
+.req-item .ri-sub{font-size:0.76rem;color:var(--t3);margin-top:2px;}
+.rstatus{padding:4px 12px;border-radius:20px;font-size:0.73rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;}
+.rs-pend{background:#FEF3C7;color:#92400E;}.rs-appr{background:#DCFCE7;color:#166534;}.rs-rej{background:var(--rl);color:var(--rd);}
+.pbar-wrap{background:var(--g2);border-radius:4px;height:7px;margin-top:4px;}
+.pbar{height:100%;border-radius:4px;background:var(--r);transition:width .4s;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#fff;border-left:4px solid var(--r);border-radius:var(--rad2);padding:1rem 1.4rem;box-shadow:0 10px 36px rgba(0,0,0,0.14);font-size:0.85rem;color:var(--t);z-index:999;transform:translateX(160%);transition:transform .35s cubic-bezier(0.175,0.885,0.32,1.275);max-width:300px;display:flex;align-items:center;gap:0.6rem;}
+.toast.ok{border-left-color:#16A34A;}
+.toast.show{transform:translateX(0);}
+
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px;}
+
+footer{text-align:center;padding:1.5rem;font-size:0.76rem;color:var(--t3);border-top:1px solid var(--bdr);margin-top:2rem;}
+footer b{color:var(--t2);}
+
+@media(max-width:640px){
+  .land-content{flex-direction:column;gap:2rem;}
+  .land-left h1{font-size:2.4rem;}
+  .land-right{width:100%;}
+  .land-bg-left{width:100%;clip-path:polygon(0 0,100% 0,100% 38%,0 48%);height:46%;}
+  .fr{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loader">
+  <div class="loader-logo">Uni<span>Hostel</span></div>
+  <div class="loader-spin"></div>
+  <div class="loader-msg" id="loader-msg">Connecting to database…</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══ LANDING ══ -->
+<div class="pg" id="pg-land">
+  <div class="land-bg-left"></div>
+  <div class="land-bg-dots"></div>
+  <div class="land-circle"></div>
+  <div class="land-circle2"></div>
+  <div class="land-content">
+    <div class="land-left">
+      <div class="badge">★ Official Hostel Portal</div>
+      <h1>UniHostel<br/><em>Room Allocation</em><br/>System</h1>
+      <p>A unified platform for managing hostel rooms, student allocations, and facility operations.</p>
+      <div class="land-stats">
+        <div class="land-stat"><div class="n" id="ls-rooms">—</div><div class="l">Rooms</div></div>
+        <div class="land-stat"><div class="n" id="ls-occ">—</div><div class="l">Occupied</div></div>
+        <div class="land-stat"><div class="n" id="ls-students">—</div><div class="l">Students</div></div>
+      </div>
+    </div>
+    <div class="land-right">
+      <h2>Welcome Back</h2>
+      <div class="sub">Sign in to your portal below</div>
+      <div class="portal-pick">
+        <div class="portal-btn sel" id="pbtn-admin" onclick="selectPortal('admin')">
+          <div class="icon">🏛️</div><span class="ptitle">Admin</span><span class="psub">Management Portal</span>
+        </div>
+        <div class="portal-btn" id="pbtn-student" onclick="selectPortal('student')">
+          <div class="icon">🎓</div><span class="ptitle">Student</span><span class="psub">Room Portal</span>
+        </div>
+      </div>
+      <div class="land-tab-row">
+        <div class="land-tab on" id="ltab-login" onclick="switchAuthTab('login')">Sign In</div>
+        <div class="land-tab" id="ltab-reg" onclick="switchAuthTab('reg')">Register</div>
+      </div>
+      <!-- LOGIN -->
+      <div id="form-login">
+        <div class="errmsg" id="le"></div>
+        <div class="fi"><label>Email Address</label><input type="email" id="li-email" placeholder="your@email.com"/></div>
+        <div class="fi"><label>Password</label><input type="password" id="li-pass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+        <button class="btn-main" id="btn-login" onclick="doLogin()">Sign In</button>
+        <div class="ftnote">New here? <a onclick="switchAuthTab('reg')">Create an account</a></div>
+        <div class="ftnote" style="margin-top:6px;font-size:0.72rem;color:var(--t4);">Admin: admin@hostel.com / admin123 &nbsp;|&nbsp; Student: abena@uni.edu.gh / pass123</div>
+      </div>
+      <!-- REGISTER -->
+      <div id="form-reg" style="display:none;">
+        <div class="errmsg" id="re"></div>
+        <div class="okmsg" id="rok"></div>
+        <div class="fr">
+          <div class="fi"><label>First Name</label><input type="text" id="ri-fn" placeholder="Kofi"/></div>
+          <div class="fi"><label>Last Name</label><input type="text" id="ri-ln" placeholder="Mensah"/></div>
+        </div>
+        <div class="fi"><label>Email</label><input type="email" id="ri-em" placeholder="kofi@uni.edu.gh"/></div>
+        <div id="admin-extra" style="display:none;"><div class="fi"><label>Staff ID</label><input type="text" id="ri-sid" placeholder="STAFF-001"/></div></div>
+        <div id="student-extra">
+          <div class="fr">
+            <div class="fi"><label>Student ID</label><input type="text" id="ri-stid" placeholder="STU-001"/></div>
+            <div class="fi"><label>Phone</label><input type="text" id="ri-ph" placeholder="024xxxxxxx"/></div>
+          </div>
+          <div class="fi"><label>Programme</label><input type="text" id="ri-prog" placeholder="BSc Computer Science"/></div>
+          <div class="fi"><label>Level</label><select id="ri-lvl"><option>100</option><option>200</option><option>300</option><option>400</option></select></div>
+        </div>
+        <div class="fr">
+          <div class="fi"><label>Password</label><input type="password" id="ri-pw" placeholder="Min 6 chars"/></div>
+          <div class="fi"><label>Confirm</label><input type="password" id="ri-pw2" placeholder="Repeat"/></div>
+        </div>
+        <button class="btn-main" id="btn-reg" onclick="doRegister()">Create Account</button>
+        <div class="ftnote">Already registered? <a onclick="switchAuthTab('login')">Sign in</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ NAV ══ -->
+<nav id="topnav">
+  <div class="nav-brand">Uni<span>Hostel</span></div>
+  <div class="nav-right">
+    <div class="nav-pill"><span class="role" id="nav-role"></span><span id="nav-name"></span></div>
+    <button class="btn-nav-out" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<!-- ══ ADMIN DASHBOARD ══ -->
+<div class="pg" id="pg-admin">
+  <div class="dash">
+    <div class="dash-hd"><h2 id="adm-greet">Admin Dashboard</h2><p id="adm-date"></p></div>
+    <div class="stats" id="adm-stats"></div>
+    <div class="tab-strip">
+      <button class="ts on" onclick="aTab('rooms')">🏠 Rooms</button>
+      <button class="ts" onclick="aTab('students')">🎓 Students</button>
+      <button class="ts" onclick="aTab('allocations')">📋 Allocations</button>
+      <button class="ts" onclick="aTab('requests')">📬 Requests</button>
+      <button class="ts" onclick="aTab('reports')">📊 Reports</button>
+    </div>
+    <div class="tc on" id="atc-rooms">
+      <div class="sb"><h3>Room Directory</h3>
+        <div class="bts">
+          <button class="bsm ol" onclick="aFilterRooms('all')">All</button>
+          <button class="bsm gr" onclick="aFilterRooms('vacant')">Vacant</button>
+          <button class="bsm ol" onclick="aFilterRooms('occupied')">Occupied</button>
+          <button class="bsm am" onclick="aFilterRooms('maintenance')">Maintenance</button>
+          <button class="bsm" onclick="openModal('md-addroom')">+ Add Room</button>
+        </div>
+      </div>
+      <div class="rg" id="adm-rooms-grid"><p style="color:var(--t3)">Loading rooms…</p></div>
+    </div>
+    <div class="tc" id="atc-students">
+      <div class="sb"><h3>Registered Students</h3></div>
+      <div class="sr">
+        <input class="si" id="stu-search" placeholder="Search name, ID, programme…" oninput="renderStudents()"/>
+        <select class="si short" id="stu-filter" onchange="renderStudents()">
+          <option value="">All</option><option value="allocated">Allocated</option><option value="unallocated">Unallocated</option>
+        </select>
+      </div>
+      <div class="tw"><table><thead><tr><th>Name</th><th>Student ID</th><th>Programme</th><th>Level</th><th>Room</th><th>Phone</th><th>Status</th></tr></thead><tbody id="stu-tbody"><tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--t3)">Loading…</td></tr></tbody></table></div>
+    </div>
+    <div class="tc" id="atc-allocations">
+      <div class="sb"><h3>Current Allocations</h3><button class="bsm" onclick="openAllocModal()">+ Allocate Room</button></div>
+      <div class="tw"><table><thead><tr><th>Student</th><th>Room</th><th>Type</th><th>Check-In</th><th>Check-Out</th><th>Fee/Mo</th><th>Action</th></tr></thead><tbody id="alloc-tbody"></tbody></table></div>
+    </div>
+    <div class="tc" id="atc-requests">
+      <div class="sb"><h3>Room Requests from Students</h3></div>
+      <div class="tw"><table><thead><tr><th>Student</th><th>Requested Room</th><th>Date</th><th>Note</th><th>Status</th><th>Action</th></tr></thead><tbody id="req-tbody"></tbody></table></div>
+    </div>
+    <div class="tc" id="atc-reports">
+      <div class="sb"><h3>Occupancy Report</h3></div>
+      <div class="stats" id="rep-stats" style="margin-bottom:1.5rem;"></div>
+      <div class="tw"><table><thead><tr><th>Room</th><th>Floor</th><th>Type</th><th>Capacity</th><th>Occupied</th><th>Occupancy</th></tr></thead><tbody id="rep-tbody"></tbody></table></div>
+    </div>
+  </div>
+  <footer>Managed by <b>UniHostel Administration</b> — Room Allocation System &copy; <span id="yr-a"></span></footer>
+</div>
+
+<!-- ══ STUDENT DASHBOARD ══ -->
+<div class="pg" id="pg-student">
+  <div class="dash">
+    <div class="dash-hd"><h2 id="stu-greet">Student Portal</h2><p id="stu-date"></p></div>
+    <div class="tab-strip">
+      <button class="ts on" onclick="sTab('myroom')">🛏 My Room</button>
+      <button class="ts" onclick="sTab('browse')">🔍 Browse Rooms</button>
+      <button class="ts" onclick="sTab('requests')">📬 My Requests</button>
+      <button class="ts" onclick="sTab('profile')">👤 Profile</button>
+    </div>
+    <div class="tc on" id="stc-myroom"><div id="stu-room-display"><p style="color:var(--t3)">Loading…</p></div></div>
+    <div class="tc" id="stc-browse">
+      <div class="sb"><h3>Available Rooms</h3></div>
+      <div class="sr">
+        <select class="si short" id="br-type" onchange="renderBrowse()"><option value="">All Types</option><option>Single</option><option>Double</option><option>Triple</option><option>Dormitory</option></select>
+        <input class="si" id="br-maxfee" type="number" placeholder="Max fee (GHS)" oninput="renderBrowse()"/>
+      </div>
+      <div class="avail-rooms" id="browse-grid"></div>
+    </div>
+    <div class="tc" id="stc-requests"><div class="sb"><h3>My Room Requests</h3></div><div id="stu-reqs-list"></div></div>
+    <div class="tc" id="stc-profile">
+      <div class="prof-card" id="stu-prof-card"></div>
+      <div class="sb"><h3>Update Details</h3></div>
+      <div style="background:#fff;border-radius:var(--rad);padding:1.5rem;border:1.5px solid var(--bdr);max-width:500px;">
+        <div class="fr">
+          <div class="fi"><label>Phone</label><input type="text" id="upd-phone" placeholder="024xxxxxxx"/></div>
+          <div class="fi"><label>Programme</label><input type="text" id="upd-prog"/></div>
+        </div>
+        <div class="fi"><label>New Password (leave blank to keep)</label><input type="password" id="upd-pw" placeholder="New password"/></div>
+        <button class="btn-main" style="max-width:180px;" onclick="saveProfile()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+  <footer>Student Portal — <b>UniHostel</b> — For support contact the hostel office &copy; <span id="yr-s"></span></footer>
+</div>
+
+<!-- ══ MODALS ══ -->
+<div class="mb" id="md-addroom">
+  <div class="md">
+    <div class="md-hd"><h3>Add New Room</h3><button class="md-close" onclick="closeModal('md-addroom')">✕</button></div>
+    <div class="fr">
+      <div class="fi"><label>Room Number</label><input type="text" id="rm-no" placeholder="A105"/></div>
+      <div class="fi"><label>Floor</label><input type="number" id="rm-fl" placeholder="1" min="1"/></div>
+    </div>
+    <div class="fr">
+      <div class="fi"><label>Type</label><select id="rm-ty"><option>Single</option><option>Double</option><option>Triple</option><option>Dormitory</option></select></div>
+      <div class="fi"><label>Capacity</label><input type="number" id="rm-cap" placeholder="2" min="1" max="20"/></div>
+    </div>
+    <div class="fr">
+      <div class="fi"><label>Monthly Fee (GHS)</label><input type="number" id="rm-fee" placeholder="450"/></div>
+      <div class="fi"><label>Status</label><select id="rm-st"><option value="vacant">Vacant</option><option value="occupied">Occupied</option><option value="maintenance">Maintenance</option></select></div>
+    </div>
+    <div class="fi"><label>Description</label><input type="text" id="rm-desc" placeholder="e.g. Ground floor, near common room"/></div>
+    <button class="btn-main" id="btn-save-room" onclick="saveRoom()">Save Room</button>
+  </div>
+</div>
+
+<div class="mb" id="md-alloc">
+  <div class="md">
+    <div class="md-hd"><h3>Allocate Room to Student</h3><button class="md-close" onclick="closeModal('md-alloc')">✕</button></div>
+    <div class="fi"><label>Select Student</label><select id="al-stu"></select></div>
+    <div class="fi"><label>Select Room</label><select id="al-rm"></select></div>
+    <div class="fr">
+      <div class="fi"><label>Check-In Date</label><input type="date" id="al-in"/></div>
+      <div class="fi"><label>Check-Out Date</label><input type="date" id="al-out"/></div>
+    </div>
+    <div class="errmsg" id="al-err"></div>
+    <button class="btn-main" id="btn-do-alloc" onclick="doAllocate()">Confirm Allocation</button>
+  </div>
+</div>
+
+<div class="mb" id="md-rmdetail">
+  <div class="md">
+    <div class="md-hd"><h3 id="rmd-title">Room Details</h3><button class="md-close" onclick="closeModal('md-rmdetail')">✕</button></div>
+    <div id="rmd-body"></div>
+  </div>
+</div>
+
+<div class="mb" id="md-reqroom">
+  <div class="md">
+    <div class="md-hd"><h3>Request This Room</h3><button class="md-close" onclick="closeModal('md-reqroom')">✕</button></div>
+    <div class="fi"><label>Room</label><input type="text" id="rq-room" readonly style="background:var(--g);"/></div>
+    <div class="fr">
+      <div class="fi"><label>Preferred Move-In</label><input type="date" id="rq-in"/></div>
+      <div class="fi"><label>Duration (months)</label><input type="number" id="rq-dur" placeholder="12" min="1" max="24"/></div>
+    </div>
+    <div class="fi"><label>Additional Note</label><input type="text" id="rq-note" placeholder="Any special requirements…"/></div>
+    <button class="btn-main" id="btn-submit-req" onclick="submitRequest()">Submit Request</button>
+  </div>
+</div>
+
+<!-- ══ SCRIPT ══ -->
+<script>
+// ─────────────────────────────────
+// SUPABASE CLIENT
+// ─────────────────────────────────
+const SUPA_URL = 'https://zttoaocsrzcyuyjtdemm.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0dG9hb2NzcnpjeXV5anRkZW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTExOTgsImV4cCI6MjA5NjUyNzE5OH0.sUo1MU76RV8tcNUKHiFdukKDd3w4whnKLH6U4AsuCT8';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+// ─────────────────────────────────
+// IN-MEMORY CACHE
+// ─────────────────────────────────
+let DB = { users:[], rooms:[], allocs:[], requests:[] };
+let session = JSON.parse(sessionStorage.getItem('uh_session') || 'null');
+let selectedPortal = 'admin';
+let _reqRoomId = null;
+
+// ─────────────────────────────────
+// HELPERS
+// ─────────────────────────────────
+function uid(){ return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2); }
+function setLoader(msg){ document.getElementById('loader-msg').textContent = msg; }
+function hideLoader(){ document.getElementById('loader').classList.add('hide'); }
+
+function showToast(msg, type=''){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (type==='ok'?' ok':'') + ' show';
+  clearTimeout(t._to);
+  t._to = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+function showPage(p){
+  document.querySelectorAll('.pg').forEach(el=>el.classList.remove('on'));
+  document.getElementById('pg-'+p).classList.add('on');
+}
+
+function setBusy(btnId, busy, label=''){
+  const btn = document.getElementById(btnId);
+  if(!btn) return;
+  if(busy){ btn.disabled=true; btn.innerHTML=`<span class="spinner"></span> Please wait…`; }
+  else{ btn.disabled=false; btn.textContent=label; }
+}
+
+// ─────────────────────────────────
+// BOOT — LOAD ALL DATA FROM SUPABASE
+// ─────────────────────────────────
+async function boot(){
+  try {
+    setLoader('Loading rooms…');
+    const { data: rooms } = await sb.from('rooms').select('*').order('room_no');
+    DB.rooms = rooms || [];
+
+    setLoader('Loading users…');
+    const { data: users } = await sb.from('users').select('*').order('fname');
+    DB.users = users || [];
+
+    setLoader('Loading allocations…');
+    const { data: allocs } = await sb.from('allocations').select('*').eq('active', true);
+    DB.allocs = allocs || [];
+
+    setLoader('Loading requests…');
+    const { data: reqs } = await sb.from('room_requests').select('*').order('created_at', {ascending:false});
+    DB.requests = reqs || [];
+
+    setLoader('Ready!');
+    setTimeout(hideLoader, 300);
+
+    renderLandingStats();
+
+    if(session){
+      // Re-fetch session user to get fresh data
+      const fresh = DB.users.find(u=>u.id===session.id);
+      if(fresh){ session=fresh; sessionStorage.setItem('uh_session', JSON.stringify(session)); launchDashboard(); return; }
+    }
+    showPage('land');
+    selectPortal('admin');
+  } catch(e){
+    setLoader('Connection error. Please refresh.');
+    console.error(e);
+  }
+}
+
+// ─────────────────────────────────
+// LANDING
+// ─────────────────────────────────
+function renderLandingStats(){
+  document.getElementById('ls-rooms').textContent = DB.rooms.length;
+  document.getElementById('ls-occ').textContent = DB.rooms.filter(r=>r.status==='occupied').length;
+  document.getElementById('ls-students').textContent = DB.users.filter(u=>u.role==='student').length;
+}
+
+function selectPortal(p){
+  selectedPortal = p;
+  document.getElementById('pbtn-admin').classList.toggle('sel', p==='admin');
+  document.getElementById('pbtn-student').classList.toggle('sel', p==='student');
+  document.getElementById('admin-extra').style.display = p==='admin'?'block':'none';
+  document.getElementById('student-extra').style.display = p==='student'?'block':'none';
+}
+
+function switchAuthTab(t){
+  document.getElementById('ltab-login').classList.toggle('on', t==='login');
+  document.getElementById('ltab-reg').classList.toggle('on', t==='reg');
+  document.getElementById('form-login').style.display = t==='login'?'block':'none';
+  document.getElementById('form-reg').style.display = t==='reg'?'block':'none';
+}
+
+// ─────────────────────────────────
+// AUTH
+// ─────────────────────────────────
+async function doLogin(){
+  const email = document.getElementById('li-email').value.trim();
+  const pass  = document.getElementById('li-pass').value;
+  const el    = document.getElementById('le');
+  el.style.display='none';
+  if(!email||!pass){ el.textContent='Please enter email and password.'; el.style.display='block'; return; }
+  setBusy('btn-login', true);
+
+  const { data, error } = await sb.from('users')
+    .select('*').eq('email', email).eq('password_hash', pass).single();
+
+  setBusy('btn-login', false, 'Sign In');
+
+  if(error || !data){ el.textContent='Incorrect email or password.'; el.style.display='block'; return; }
+  if(selectedPortal==='admin' && data.role!=='admin'){
+    el.textContent='This is a student account. Please use the Student portal.'; el.style.display='block'; return;
+  }
+  if(selectedPortal==='student' && data.role!=='student'){
+    el.textContent='This is an admin account. Please use the Admin portal.'; el.style.display='block'; return;
+  }
+  session = data;
+  sessionStorage.setItem('uh_session', JSON.stringify(session));
+  launchDashboard();
+}
+
+async function doRegister(){
+  const fn   = document.getElementById('ri-fn').value.trim();
+  const ln   = document.getElementById('ri-ln').value.trim();
+  const em   = document.getElementById('ri-em').value.trim();
+  const pw   = document.getElementById('ri-pw').value;
+  const pw2  = document.getElementById('ri-pw2').value;
+  const el   = document.getElementById('re');
+  const ok   = document.getElementById('rok');
+  el.style.display='none'; ok.style.display='none';
+  if(!fn||!ln||!em||!pw){ el.textContent='Please fill in all required fields.'; el.style.display='block'; return; }
+  if(pw.length<6){ el.textContent='Password must be at least 6 characters.'; el.style.display='block'; return; }
+  if(pw!==pw2){ el.textContent='Passwords do not match.'; el.style.display='block'; return; }
+
+  setBusy('btn-reg', true);
+
+  // Check email uniqueness
+  const { data: existing } = await sb.from('users').select('id').eq('email', em).single();
+  if(existing){ setBusy('btn-reg',false,'Create Account'); el.textContent='An account with this email already exists.'; el.style.display='block'; return; }
+
+  const newUser = {
+    role: selectedPortal, fname: fn, lname: ln, email: em,
+    password_hash: pw,
+    staff_id:   selectedPortal==='admin'   ? (document.getElementById('ri-sid').value.trim()||'STAFF-'+Date.now().toString(36)) : null,
+    student_id: selectedPortal==='student' ? (document.getElementById('ri-stid').value.trim()||'STU-'+Date.now().toString(36)) : null,
+    phone:      selectedPortal==='student' ? document.getElementById('ri-ph').value.trim() : null,
+    programme:  selectedPortal==='student' ? document.getElementById('ri-prog').value.trim() : null,
+    level:      selectedPortal==='student' ? document.getElementById('ri-lvl').value : null,
+  };
+
+  const { data, error } = await sb.from('users').insert(newUser).select().single();
+  setBusy('btn-reg', false, 'Create Account');
+
+  if(error){ el.textContent='Registration failed: '+error.message; el.style.display='block'; return; }
+  DB.users.push(data);
+  renderLandingStats();
+  ok.textContent='Account created! You can now sign in.'; ok.style.display='block';
+  setTimeout(()=>switchAuthTab('login'), 1800);
+}
+
+async function doLogout(){
+  session=null;
+  sessionStorage.removeItem('uh_session');
+  document.getElementById('topnav').classList.remove('on');
+  showPage('land');
+}
+
+// ─────────────────────────────────
+// LAUNCH DASHBOARD
+// ─────────────────────────────────
+function launchDashboard(){
+  document.getElementById('topnav').classList.add('on');
+  document.getElementById('nav-role').textContent = session.role==='admin'?'Admin · ':'Student · ';
+  document.getElementById('nav-name').textContent = session.fname+' '+session.lname;
+  if(session.role==='admin'){ showPage('admin'); buildAdmin(); }
+  else{ showPage('student'); buildStudent(); }
+}
+
+// ─────────────────────────────────
+// ADMIN DASHBOARD
+// ─────────────────────────────────
+function buildAdmin(){
+  const now=new Date(), h=now.getHours();
+  document.getElementById('adm-greet').textContent=(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', '+session.fname+'!';
+  document.getElementById('adm-date').textContent=now.toLocaleDateString('en-GH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('yr-a').textContent=now.getFullYear();
+  renderAdminStats();
+  aFilterRooms('all');
+  renderStudents();
+  renderAllocations();
+  renderRequests();
+  renderReports();
+}
+
+function renderAdminStats(){
+  const occ  = DB.rooms.filter(r=>r.status==='occupied').length;
+  const vac  = DB.rooms.filter(r=>r.status==='vacant').length;
+  const mnt  = DB.rooms.filter(r=>r.status==='maintenance').length;
+  const stus = DB.users.filter(u=>u.role==='student').length;
+  const pend = DB.requests.filter(r=>r.status==='pending').length;
+  document.getElementById('adm-stats').innerHTML=`
+    <div class="sc"><div class="sn">${DB.rooms.length}</div><div class="sl">Total Rooms</div></div>
+    <div class="sc"><div class="sn">${occ}</div><div class="sl">Occupied</div></div>
+    <div class="sc green"><div class="sn">${vac}</div><div class="sl">Vacant</div></div>
+    <div class="sc amber"><div class="sn">${mnt}</div><div class="sl">Maintenance</div></div>
+    <div class="sc"><div class="sn">${stus}</div><div class="sl">Students</div></div>
+    <div class="sc amber"><div class="sn">${pend}</div><div class="sl">Pending Requests</div></div>`;
+}
+
+function aTab(t){
+  const tabs=['rooms','students','allocations','requests','reports'];
+  document.querySelectorAll('.tab-strip .ts').forEach((b,i)=>b.classList.toggle('on',tabs[i]===t));
+  tabs.forEach(tt=>document.getElementById('atc-'+tt).classList.toggle('on',tt===t));
+}
+
+function aFilterRooms(f){
+  const list = f==='all' ? DB.rooms : DB.rooms.filter(r=>r.status===f);
+  const g = document.getElementById('adm-rooms-grid');
+  g.innerHTML = list.map(r=>{
+    const occs = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    const bc = r.status==='occupied'?'b-occ':r.status==='vacant'?'b-vac':'b-maint';
+    const cls = r.status==='occupied'?'occ':r.status==='vacant'?'vac':'maint';
+    return `<div class="rc ${cls}" onclick="openRoomDetail('${r.id}')">
+      <div class="stripe"></div>
+      <div class="rno">Room ${r.room_no}</div>
+      <div class="rtype">${r.type} · Floor ${r.floor}</div>
+      <span class="rbadge ${bc}">${r.status}</span>
+      <div class="rinfo">
+        <b>Capacity:</b> ${r.capacity} · <b>In use:</b> ${occs}<br>
+        <b>Fee:</b> GHS ${Number(r.fee).toLocaleString()}/mo<br>
+        <span style="font-size:0.76rem;">${r.description||''}</span>
+      </div>
+    </div>`;
+  }).join('');
+  if(!list.length) g.innerHTML='<p style="color:var(--t3);grid-column:1/-1;padding:1rem;">No rooms found.</p>';
+}
+
+function renderStudents(){
+  const q  = (document.getElementById('stu-search').value||'').toLowerCase();
+  const sf = document.getElementById('stu-filter').value;
+  let list = DB.users.filter(u=>u.role==='student').filter(u=>{
+    const alloc = DB.allocs.find(a=>a.student_id===u.id&&a.active);
+    const rm    = alloc ? DB.rooms.find(r=>r.id===alloc.room_id) : null;
+    const m = (u.fname+' '+u.lname+' '+(u.student_id||'')+' '+(u.programme||'')).toLowerCase().includes(q);
+    const s2 = sf===''?true:sf==='allocated'?!!alloc:!alloc;
+    return m&&s2;
+  });
+  const tb = document.getElementById('stu-tbody');
+  tb.innerHTML = list.map(u=>{
+    const alloc = DB.allocs.find(a=>a.student_id===u.id&&a.active);
+    const rm    = alloc ? DB.rooms.find(r=>r.id===alloc.room_id) : null;
+    return `<tr>
+      <td><b>${u.fname} ${u.lname}</b><br><small>${u.email}</small></td>
+      <td>${u.student_id||'—'}</td>
+      <td>${u.programme||'—'}</td>
+      <td>Level ${u.level||'—'}</td>
+      <td>${rm?'Room '+rm.room_no:'<span style="color:var(--t3)">Unallocated</span>'}</td>
+      <td>${u.phone||'—'}</td>
+      <td><span class="rstatus ${alloc?'rs-appr':'rs-pend'}">${alloc?'Allocated':'Unallocated'}</span></td>
+    </tr>`;
+  }).join('');
+  if(!list.length) tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--t3)">No students found.</td></tr>';
+}
+
+function renderAllocations(){
+  const tb = document.getElementById('alloc-tbody');
+  const active = DB.allocs.filter(a=>a.active);
+  tb.innerHTML = active.map(a=>{
+    const stu = DB.users.find(u=>u.id===a.student_id);
+    const rm  = DB.rooms.find(r=>r.id===a.room_id);
+    if(!stu||!rm) return '';
+    return `<tr>
+      <td><b>${stu.fname} ${stu.lname}</b><br><small>${stu.student_id||''}</small></td>
+      <td>Room ${rm.room_no}</td><td>${rm.type}</td>
+      <td>${a.checkin}</td><td>${a.checkout}</td>
+      <td>GHS ${Number(rm.fee).toLocaleString()}</td>
+      <td><button class="bsm ol" style="font-size:0.74rem;padding:5px 10px;" onclick="deallocate('${a.id}')">Remove</button></td>
+    </tr>`;
+  }).join('');
+  if(!active.length) tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--t3)">No active allocations.</td></tr>';
+}
+
+function renderRequests(){
+  const tb = document.getElementById('req-tbody');
+  tb.innerHTML = DB.requests.map(rq=>{
+    const stu = DB.users.find(u=>u.id===rq.student_id);
+    const rm  = DB.rooms.find(r=>r.id===rq.room_id);
+    if(!stu||!rm) return '';
+    const sc = rq.status==='pending'?'rs-pend':rq.status==='approved'?'rs-appr':'rs-rej';
+    const acts = rq.status==='pending'
+      ? `<button class="bsm gr" style="font-size:0.74rem;padding:5px 9px;" onclick="handleReq('${rq.id}','approved')">Approve</button>
+         <button class="bsm ol" style="font-size:0.74rem;padding:5px 9px;" onclick="handleReq('${rq.id}','rejected')">Reject</button>`
+      : '<span style="font-size:0.76rem;color:var(--t3);">Handled</span>';
+    return `<tr>
+      <td><b>${stu.fname} ${stu.lname}</b><br><small>${stu.student_id||''}</small></td>
+      <td>Room ${rm.room_no} (${rm.type})</td>
+      <td>${new Date(rq.created_at).toLocaleDateString('en-GH')}</td>
+      <td style="font-size:0.8rem;">${rq.note||'—'}</td>
+      <td><span class="rstatus ${sc}">${rq.status}</span></td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap;">${acts}</td>
+    </tr>`;
+  }).join('');
+  if(!DB.requests.length) tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--t3)">No requests yet.</td></tr>';
+}
+
+function renderReports(){
+  const totalCap = DB.rooms.reduce((a,r)=>a+r.capacity,0);
+  const totalOcc = DB.allocs.filter(a=>a.active).length;
+  const rate = totalCap>0?Math.round(totalOcc/totalCap*100):0;
+  document.getElementById('rep-stats').innerHTML=`
+    <div class="sc"><div class="sn">${totalCap}</div><div class="sl">Total Capacity</div></div>
+    <div class="sc"><div class="sn">${totalOcc}</div><div class="sl">Occupied Beds</div></div>
+    <div class="sc green"><div class="sn">${totalCap-totalOcc}</div><div class="sl">Available Beds</div></div>
+    <div class="sc amber"><div class="sn">${rate}%</div><div class="sl">Occupancy Rate</div></div>`;
+  const tb = document.getElementById('rep-tbody');
+  tb.innerHTML = DB.rooms.map(r=>{
+    const occ = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    const pct = r.capacity>0?Math.round(occ/r.capacity*100):0;
+    return `<tr>
+      <td><b>Room ${r.room_no}</b></td><td>Floor ${r.floor}</td><td>${r.type}</td>
+      <td>${r.capacity}</td><td>${occ}</td>
+      <td style="min-width:130px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="pbar-wrap" style="flex:1;"><div class="pbar" style="width:${pct}%"></div></div>
+          <span style="font-size:0.76rem;color:var(--t3);min-width:32px;">${pct}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── ADMIN ACTIONS ──
+
+async function saveRoom(){
+  const no   = document.getElementById('rm-no').value.trim();
+  const fl   = +document.getElementById('rm-fl').value;
+  const ty   = document.getElementById('rm-ty').value;
+  const cap  = +document.getElementById('rm-cap').value;
+  const fee  = +document.getElementById('rm-fee').value;
+  const st   = document.getElementById('rm-st').value;
+  const desc = document.getElementById('rm-desc').value.trim();
+  if(!no||!fl||!cap||!fee){ showToast('Fill in all required fields.'); return; }
+  setBusy('btn-save-room', true);
+  const { data, error } = await sb.from('rooms').insert({room_no:no,floor:fl,type:ty,capacity:cap,fee,status:st,description:desc}).select().single();
+  setBusy('btn-save-room', false, 'Save Room');
+  if(error){ showToast('Error: '+error.message); return; }
+  DB.rooms.push(data);
+  DB.rooms.sort((a,b)=>a.room_no.localeCompare(b.room_no));
+  closeModal('md-addroom');
+  aFilterRooms('all'); renderAdminStats(); renderReports(); renderLandingStats();
+  showToast('Room '+no+' added!', 'ok');
+}
+
+async function openAllocModal(){
+  const unalloc = DB.users.filter(u=>u.role==='student'&&!DB.allocs.find(a=>a.student_id===u.id&&a.active));
+  document.getElementById('al-stu').innerHTML = unalloc.map(u=>`<option value="${u.id}">${u.fname} ${u.lname} (${u.student_id||''})</option>`).join('');
+  const avail = DB.rooms.filter(r=>r.status!=='maintenance').filter(r=>{
+    const occ = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    return occ < r.capacity;
+  });
+  document.getElementById('al-rm').innerHTML = avail.map(r=>{
+    const occ = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    return `<option value="${r.id}">Room ${r.room_no} — ${r.type} (${r.capacity-occ} spot${r.capacity-occ!==1?'s':''} · GHS ${r.fee}/mo)</option>`;
+  }).join('');
+  document.getElementById('al-in').value = new Date().toISOString().slice(0,10);
+  document.getElementById('al-err').style.display='none';
+  openModal('md-alloc');
+}
+
+async function doAllocate(){
+  const stuId  = document.getElementById('al-stu').value;
+  const roomId = document.getElementById('al-rm').value;
+  const ci     = document.getElementById('al-in').value;
+  const co     = document.getElementById('al-out').value;
+  const el     = document.getElementById('al-err');
+  el.style.display='none';
+  if(!stuId||!roomId||!ci||!co){ el.textContent='Please fill all fields.'; el.style.display='block'; return; }
+  const existing = DB.allocs.find(a=>a.student_id===stuId&&a.active);
+  if(existing){ el.textContent='Student already has an active allocation.'; el.style.display='block'; return; }
+  const rm  = DB.rooms.find(r=>r.id===roomId);
+  const occ = DB.allocs.filter(a=>a.room_id===roomId&&a.active).length;
+  if(occ>=rm.capacity){ el.textContent='This room is at full capacity.'; el.style.display='block'; return; }
+  setBusy('btn-do-alloc', true);
+  const { data, error } = await sb.from('allocations').insert({student_id:stuId,room_id:roomId,checkin:ci,checkout:co,active:true}).select().single();
+  if(error){ setBusy('btn-do-alloc',false,'Confirm Allocation'); el.textContent='Error: '+error.message; el.style.display='block'; return; }
+  DB.allocs.push(data);
+  if(occ+1>=rm.capacity){
+    await sb.from('rooms').update({status:'occupied'}).eq('id',roomId);
+    rm.status='occupied';
+  }
+  setBusy('btn-do-alloc', false, 'Confirm Allocation');
+  closeModal('md-alloc');
+  renderAllocations(); renderAdminStats(); aFilterRooms('all'); renderStudents(); renderReports();
+  showToast('Room allocated successfully!', 'ok');
+}
+
+async function deallocate(allocId){
+  if(!confirm('Remove this allocation?')) return;
+  const a  = DB.allocs.find(x=>x.id===allocId);
+  const rm = DB.rooms.find(r=>r.id===a.room_id);
+  await sb.from('allocations').update({active:false}).eq('id',allocId);
+  a.active=false;
+  DB.allocs = DB.allocs.filter(x=>x.id!==allocId);
+  const remaining = DB.allocs.filter(x=>x.room_id===a.room_id&&x.active).length;
+  if(remaining===0&&rm.status!=='maintenance'){
+    await sb.from('rooms').update({status:'vacant'}).eq('id',rm.id);
+    rm.status='vacant';
+  }
+  renderAllocations(); renderAdminStats(); aFilterRooms('all'); renderStudents(); renderReports();
+  showToast('Allocation removed.');
+}
+
+async function handleReq(rqId, decision){
+  const rq = DB.requests.find(r=>r.id===rqId);
+  await sb.from('room_requests').update({status:decision}).eq('id',rqId);
+  rq.status=decision;
+  if(decision==='approved'){
+    const already = DB.allocs.find(a=>a.student_id===rq.student_id&&a.active);
+    if(!already){
+      const ci = rq.preferred_in || new Date().toISOString().slice(0,10);
+      const co = new Date(new Date(ci).setFullYear(new Date(ci).getFullYear()+1)).toISOString().slice(0,10);
+      const { data } = await sb.from('allocations').insert({student_id:rq.student_id,room_id:rq.room_id,checkin:ci,checkout:co,active:true}).select().single();
+      if(data){ DB.allocs.push(data); }
+      const rm  = DB.rooms.find(r=>r.id===rq.room_id);
+      const occ = DB.allocs.filter(a=>a.room_id===rq.room_id&&a.active).length;
+      if(rm&&occ>=rm.capacity){ await sb.from('rooms').update({status:'occupied'}).eq('id',rm.id); rm.status='occupied'; }
+    }
+  }
+  renderRequests(); renderAllocations(); renderAdminStats(); aFilterRooms('all');
+  showToast(decision==='approved'?'Request approved & room allocated.':'Request rejected.', decision==='approved'?'ok':'');
+}
+
+async function openRoomDetail(roomId){
+  const r = DB.rooms.find(rm=>rm.id===roomId);
+  const occs = DB.allocs.filter(a=>a.room_id===roomId&&a.active);
+  const bc = r.status==='occupied'?'b-occ':r.status==='vacant'?'b-vac':'b-maint';
+  document.getElementById('rmd-title').textContent='Room '+r.room_no+' — '+r.type;
+  document.getElementById('rmd-body').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.8rem;margin-bottom:1.2rem;">
+      <div><div style="font-size:0.7rem;color:var(--t3);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Floor</div><div style="font-weight:600;margin-top:2px;">${r.floor}</div></div>
+      <div><div style="font-size:0.7rem;color:var(--t3);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Capacity</div><div style="font-weight:600;margin-top:2px;">${r.capacity}</div></div>
+      <div><div style="font-size:0.7rem;color:var(--t3);text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Fee/Month</div><div style="font-weight:600;margin-top:2px;">GHS ${Number(r.fee).toLocaleString()}</div></div>
+    </div>
+    <div style="margin-bottom:1rem;"><span class="rbadge ${bc}">${r.status}</span> &nbsp; <span style="font-size:0.82rem;color:var(--t3);">${r.description||''}</span></div>
+    <h4 style="font-family:'Cormorant Garamond',serif;font-size:1.1rem;color:var(--rd);margin-bottom:0.7rem;">Residents (${occs.length}/${r.capacity})</h4>
+    ${occs.length ? occs.map(a=>{
+      const stu=DB.users.find(u=>u.id===a.student_id);
+      return stu?`<div style="background:var(--rll);border-radius:8px;padding:0.7rem 0.9rem;margin-bottom:0.4rem;font-size:0.84rem;">
+        <b>${stu.fname} ${stu.lname}</b> — ${stu.student_id||''}<br>
+        <span style="color:var(--t3);">${stu.phone||''} · ${a.checkin} → ${a.checkout}</span>
+      </div>`:'';
+    }).join('') : '<p style="color:var(--t3);font-size:0.84rem;">No current residents.</p>'}
+    <div style="margin-top:1.2rem;display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <button class="bsm" onclick="closeModal('md-rmdetail');openAllocModal()">Allocate Student</button>
+      <button class="bsm am" onclick="toggleMaintenance('${r.id}')">${r.status==='maintenance'?'Mark Available':'Mark Maintenance'}</button>
+      <button class="bsm ol" onclick="deleteRoom('${r.id}')">Delete Room</button>
+    </div>`;
+  openModal('md-rmdetail');
+}
+
+async function toggleMaintenance(roomId){
+  const r = DB.rooms.find(rm=>rm.id===roomId);
+  const newStatus = r.status==='maintenance'?'vacant':'maintenance';
+  await sb.from('rooms').update({status:newStatus}).eq('id',roomId);
+  r.status=newStatus;
+  closeModal('md-rmdetail'); aFilterRooms('all'); renderAdminStats();
+  showToast('Room status updated to: '+newStatus, 'ok');
+}
+
+async function deleteRoom(roomId){
+  if(!confirm('Delete this room and all its allocations?')) return;
+  await sb.from('allocations').delete().eq('room_id',roomId);
+  await sb.from('room_requests').delete().eq('room_id',roomId);
+  await sb.from('rooms').delete().eq('id',roomId);
+  DB.rooms = DB.rooms.filter(r=>r.id!==roomId);
+  DB.allocs = DB.allocs.filter(a=>a.room_id!==roomId);
+  DB.requests = DB.requests.filter(rq=>rq.room_id!==roomId);
+  closeModal('md-rmdetail'); aFilterRooms('all'); renderAdminStats(); renderAllocations(); renderReports(); renderLandingStats();
+  showToast('Room deleted.');
+}
+
+// ─────────────────────────────────
+// STUDENT DASHBOARD
+// ─────────────────────────────────
+function buildStudent(){
+  const now=new Date(), h=now.getHours();
+  document.getElementById('stu-greet').textContent=(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', '+session.fname+'!';
+  document.getElementById('stu-date').textContent=now.toLocaleDateString('en-GH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('yr-s').textContent=now.getFullYear();
+  renderMyRoom(); renderBrowse(); renderMyRequests(); renderProfile();
+}
+
+function sTab(t){
+  const tabs=['myroom','browse','requests','profile'];
+  document.querySelectorAll('#pg-student .tab-strip .ts').forEach((b,i)=>b.classList.toggle('on',tabs[i]===t));
+  tabs.forEach(tt=>document.getElementById('stc-'+tt).classList.toggle('on',tt===t));
+}
+
+function renderMyRoom(){
+  const alloc = DB.allocs.find(a=>a.student_id===session.id&&a.active);
+  const el = document.getElementById('stu-room-display');
+  if(!alloc){
+    el.innerHTML=`<div class="no-room-card">
+      <div class="icon">🛏️</div>
+      <h3>No Room Allocated Yet</h3>
+      <p>You haven't been assigned a room. Browse available rooms and send a request, or contact the hostel office.</p>
+      <button class="btn-main" style="max-width:240px;margin:1.2rem auto 0;" onclick="sTab('browse')">Browse Available Rooms →</button>
+    </div>`;
+    return;
+  }
+  const rm = DB.rooms.find(r=>r.id===alloc.room_id);
+  const roommates = DB.allocs.filter(a=>a.room_id===alloc.room_id&&a.active&&a.student_id!==session.id)
+    .map(a=>DB.users.find(u=>u.id===a.student_id)).filter(Boolean);
+  el.innerHTML=`
+    <div class="my-room-card">
+      <div class="mrc-top">Your Allocated Room</div>
+      <div class="mrc-num">Room ${rm.room_no}</div>
+      <div class="mrc-type">${rm.type} · Floor ${rm.floor}</div>
+      <div class="mrc-info">
+        <div class="mrc-item"><div class="k">Check-In</div><div class="v">${alloc.checkin}</div></div>
+        <div class="mrc-item"><div class="k">Check-Out</div><div class="v">${alloc.checkout}</div></div>
+        <div class="mrc-item"><div class="k">Monthly Fee</div><div class="v">GHS ${Number(rm.fee).toLocaleString()}</div></div>
+        <div class="mrc-item"><div class="k">Capacity</div><div class="v">${rm.capacity} persons</div></div>
+      </div>
+    </div>
+    <div style="background:#fff;border-radius:var(--rad);padding:1.3rem 1.5rem;border:1.5px solid var(--bdr);margin-bottom:1rem;">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:700;color:var(--rd);margin-bottom:0.6rem;">Room Details</div>
+      <div style="font-size:0.85rem;color:var(--t3);line-height:1.7;">${rm.description||'No additional description.'}</div>
+      ${roommates.length?`<div style="margin-top:0.9rem;"><div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--t2);margin-bottom:0.5rem;">Roommates</div>
+        ${roommates.map(r=>`<div style="font-size:0.84rem;padding:5px 0;border-bottom:1px solid var(--bdr);">${r.fname} ${r.lname}</div>`).join('')}</div>`:''}
+    </div>`;
+}
+
+function renderBrowse(){
+  const tf  = document.getElementById('br-type').value;
+  const mf  = +document.getElementById('br-maxfee').value || Infinity;
+  const myAlloc = DB.allocs.find(a=>a.student_id===session.id&&a.active);
+  const list = DB.rooms.filter(r=>{
+    if(r.status==='maintenance') return false;
+    const occ = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    if(occ>=r.capacity) return false;
+    if(tf&&r.type!==tf) return false;
+    if(r.fee>mf) return false;
+    return true;
+  });
+  const g = document.getElementById('browse-grid');
+  g.innerHTML = list.map(r=>{
+    const occ  = DB.allocs.filter(a=>a.room_id===r.id&&a.active).length;
+    const avail= r.capacity-occ;
+    const myReq= DB.requests.find(rq=>rq.student_id===session.id&&rq.room_id===r.id&&rq.status==='pending');
+    const canReq = !myReq && !myAlloc;
+    return `<div class="ar">
+      <div class="anum">Room ${r.room_no}</div>
+      <div class="atype">${r.type} · Floor ${r.floor}</div>
+      <div class="afee">GHS ${Number(r.fee).toLocaleString()}<span style="font-size:0.72rem;color:var(--t3);">/month</span></div>
+      <div class="aspot">● ${avail} spot${avail!==1?'s':''} available</div>
+      <div style="font-size:0.75rem;color:var(--t3);margin-top:4px;">${r.description||''}</div>
+      <button class="abtn" onclick="openRequestModal('${r.id}')" ${!canReq?'disabled':''}>
+        ${myReq?'Request Sent':myAlloc?'Already Allocated':'Request Room'}
+      </button>
+    </div>`;
+  }).join('');
+  if(!list.length) g.innerHTML='<p style="color:var(--t3);grid-column:1/-1;padding:1rem;">No rooms match your filters.</p>';
+}
+
+function openRequestModal(roomId){
+  const rm = DB.rooms.find(r=>r.id===roomId);
+  _reqRoomId = roomId;
+  document.getElementById('rq-room').value='Room '+rm.room_no+' — '+rm.type+' (GHS '+rm.fee+'/mo)';
+  document.getElementById('rq-in').value=new Date().toISOString().slice(0,10);
+  document.getElementById('rq-dur').value=12;
+  document.getElementById('rq-note').value='';
+  openModal('md-reqroom');
+}
+
+async function submitRequest(){
+  const preferredIn = document.getElementById('rq-in').value;
+  const duration    = +document.getElementById('rq-dur').value||12;
+  const note        = document.getElementById('rq-note').value.trim();
+  if(!_reqRoomId) return;
+  setBusy('btn-submit-req', true);
+  const { data, error } = await sb.from('room_requests').insert({
+    student_id:session.id, room_id:_reqRoomId, preferred_in:preferredIn,
+    duration_months:duration, note, status:'pending'
+  }).select().single();
+  setBusy('btn-submit-req', false, 'Submit Request');
+  if(error){ showToast('Error: '+error.message); return; }
+  DB.requests.unshift(data);
+  closeModal('md-reqroom');
+  renderMyRequests(); renderBrowse();
+  showToast('Room request submitted! Admin will review it.', 'ok');
+}
+
+function renderMyRequests(){
+  const myReqs = DB.requests.filter(rq=>rq.student_id===session.id);
+  const el = document.getElementById('stu-reqs-list');
+  if(!myReqs.length){ el.innerHTML='<p style="color:var(--t3);padding:1rem;">No requests submitted yet.</p>'; return; }
+  el.innerHTML = myReqs.map(rq=>{
+    const rm = DB.rooms.find(r=>r.id===rq.room_id);
+    const sc = rq.status==='pending'?'rs-pend':rq.status==='approved'?'rs-appr':'rs-rej';
+    return `<div class="req-item">
+      <div>
+        <div class="ri-main">${rm?'Room '+rm.room_no+' — '+rm.type:'Unknown Room'}</div>
+        <div class="ri-sub">Submitted ${new Date(rq.created_at).toLocaleDateString('en-GH')} · ${rq.note||'No note'}</div>
+      </div>
+      <span class="rstatus ${sc}">${rq.status}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderProfile(){
+  const u = session;
+  const initials=(u.fname[0]+(u.lname[0]||'')).toUpperCase();
+  document.getElementById('stu-prof-card').innerHTML=`
+    <div class="prof-av">${initials}</div>
+    <div class="prof-info">
+      <h3>${u.fname} ${u.lname}</h3>
+      <div class="role-badge">Student</div>
+      <div class="prof-meta">
+        <div class="pm"><div class="pk">Student ID</div><div class="pv">${u.student_id||'—'}</div></div>
+        <div class="pm"><div class="pk">Level</div><div class="pv">Level ${u.level||'—'}</div></div>
+        <div class="pm"><div class="pk">Programme</div><div class="pv">${u.programme||'—'}</div></div>
+        <div class="pm"><div class="pk">Phone</div><div class="pv">${u.phone||'—'}</div></div>
+        <div class="pm"><div class="pk">Email</div><div class="pv">${u.email}</div></div>
+      </div>
+    </div>`;
+  document.getElementById('upd-phone').value=u.phone||'';
+  document.getElementById('upd-prog').value=u.programme||'';
+}
+
+async function saveProfile(){
+  const phone = document.getElementById('upd-phone').value.trim();
+  const prog  = document.getElementById('upd-prog').value.trim();
+  const pw    = document.getElementById('upd-pw').value;
+  if(pw&&pw.length<6){ showToast('Password must be at least 6 characters.'); return; }
+  const updates = {phone, programme:prog};
+  if(pw) updates.password_hash=pw;
+  const { data, error } = await sb.from('users').update(updates).eq('id',session.id).select().single();
+  if(error){ showToast('Update failed: '+error.message); return; }
+  Object.assign(session, data);
+  sessionStorage.setItem('uh_session', JSON.stringify(session));
+  const idx = DB.users.findIndex(u=>u.id===session.id);
+  if(idx>=0) DB.users[idx]=data;
+  renderProfile();
+  showToast('Profile updated!', 'ok');
+}
+
+// ─────────────────────────────────
+// MODAL HELPERS
+// ─────────────────────────────────
+function openModal(id){ document.getElementById(id).classList.add('on'); }
+function closeModal(id){ document.getElementById(id).classList.remove('on'); }
+document.querySelectorAll('.mb').forEach(mb=>{
+  mb.addEventListener('click',e=>{ if(e.target===mb) mb.classList.remove('on'); });
+});
+
+// ─────────────────────────────────
+// BOOT
+// ─────────────────────────────────
+boot();
+</script>
+</body>
+</html>
